@@ -3,13 +3,13 @@
 
 export type EventSponsor = {
   name: string;
-  logo: { src: string; width: number; height: number };
+  /** Without a logo the name is set large, like a wordmark. */
+  logo?: { src: string; width: number; height: number };
 };
 
 export type EventScene = {
   /** Cut-out landscape, transparent sky. Its bottom edge fades to the event's theme_bg. */
   ridge: { src: string; srcSet: string; width: number; height: number };
-  /** The logos at the bottom of the poster. */
   sponsors?: EventSponsor[];
 };
 
@@ -24,6 +24,11 @@ const EVENT_SCENES: Record<string, EventScene> = {
     },
     sponsors: [
       { name: "Sofrito Tours", logo: { src: "/events/cayey/sofrito-tours.webp", width: 192, height: 320 } },
+      {
+        name: "Museo de Arte Dr. Pío López Martínez, UPR Cayey",
+        logo: { src: "/events/cayey/museo-upr-cayey.webp", width: 316, height: 320 },
+      },
+      { name: "Tembol" },
     ],
   },
 };
