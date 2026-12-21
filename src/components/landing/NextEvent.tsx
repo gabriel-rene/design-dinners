@@ -2,7 +2,8 @@
 
 import BrandImage from "@/components/BrandImage";
 import EventCard from "@/components/EventCard";
-import { EVENT_SCENES } from "@/content/event-scenes";
+import Sponsors from "@/components/event/Sponsors";
+import { eventScene } from "@/content/event-scenes";
 import { eventSummary } from "@/lib/event-description";
 import type { EventWithSpeakers } from "@/lib/types";
 import {
@@ -73,7 +74,7 @@ export default function NextEvent({
 }) {
   const featured = upcoming[0];
   const rest = upcoming.slice(1);
-  const scene = featured?.slug ? EVENT_SCENES[featured.slug] : undefined;
+  const scene = eventScene(featured?.slug);
   const summary = featured?.description ? eventSummary(featured.description) : null;
 
   return (
@@ -186,6 +187,16 @@ export default function NextEvent({
                     >
                       Ver todos los detalles
                     </a>
+                  )}
+                  {scene?.sponsors && (
+                    <div className="mt-2 text-[var(--ev-body)]">
+                      <Sponsors
+                        as="h4"
+                        sponsors={scene.sponsors}
+                        titleClass="font-display text-lg font-bold uppercase leading-none"
+                        logoClass="h-16"
+                      />
+                    </div>
                   )}
                 </div>
               </div>
