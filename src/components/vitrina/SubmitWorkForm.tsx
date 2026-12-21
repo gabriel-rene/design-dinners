@@ -1,6 +1,5 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- local object-URL preview */
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 
@@ -20,12 +19,16 @@ import {
   LIMITS,
   LINK_KEYS,
   LINK_LABEL,
+  MAX_PHOTOS,
   checkImageFile,
   parseWorkFields,
   workRawFromFormData,
   type LinkKey,
+  type UploadedImage,
   type WorkFieldErrors,
 } from "@/lib/vitrina/validate";
+
+import PhotoTray, { type Photo } from "./PhotoTray";
 
 const LINK_PLACEHOLDER: Record<LinkKey, string> = {
   website: "https://tusitio.com",
@@ -35,14 +38,18 @@ const LINK_PLACEHOLDER: Record<LinkKey, string> = {
   dribbble: "https://dribbble.com/tuusuario",
 };
 
-type Uploaded = { file: File; path: string; width: number; height: number };
-
-async function imageSize(file: File): Promise<{ width: number; height: number }> {
-  const bitmap = await createImageBitmap(file);
-  const size = { width: bitmap.width, height: bitmap.height };
-  bitmap.close();
-  return size;
+async function imageSize(file: File): Promise<{ width: number; height: number } | null> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const size = { width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    return size;
+  } catch {
+    return null; // damaged file, or not really an image
+  }
 }
+
+const sameFile = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
 
 function ErrorText({ id, text }: { id: string; text?: string }) {
   if (!text) return null;
@@ -57,35 +64,62 @@ export default function SubmitWorkForm() {
   const [errors, setErrors] = useState<WorkFieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [progress, setProgress] = useState<string | null>(null);
   const [descriptionLength, setDescriptionLength] = useState(0);
   const [isPending, startTransition] = useTransition();
-  // Reuse the upload when only text fields change between attempts.
-  const uploaded = useRef<Uploaded | null>(null);
+  // Photos already in Storage: a retry only sends what is missing.
+  const uploaded = useRef(new Map<File, UploadedImage>());
 
-  useEffect(() => () => {
-    if (preview) URL.revokeObjectURL(preview);
-  }, [preview]);
+  // Free every preview when the visitor leaves.
+  const latestPhotos = useRef(photos);
+  useEffect(() => {
+    latestPhotos.current = photos;
+  }, [photos]);
+  useEffect(() => () => latestPhotos.current.forEach((photo) => URL.revokeObjectURL(photo.url)), []);
 
-  function onFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const next = event.target.files?.[0] ?? null;
-    setFile(next);
-    setPreview(next ? URL.createObjectURL(next) : null);
-    setErrors((prev) => ({ ...prev, image: next ? (checkImageFile(next) ?? undefined) : undefined }));
+  const setImageError = (image?: string) => setErrors((prev) => ({ ...prev, image }));
+
+  function addPhotos(files: File[]) {
+    const problems: string[] = [];
+    const fresh: File[] = [];
+    for (const file of files) {
+      const problem = checkImageFile(file);
+      if (problem) problems.push(`${file.name}: ${problem}`);
+      else if (![...photos.map((photo) => photo.file), ...fresh].some((other) => sameFile(other, file))) fresh.push(file);
+    }
+    const room = MAX_PHOTOS - photos.length;
+    if (fresh.length > room) problems.push(`Caben hasta ${MAX_PHOTOS} fotos. Las demás no se añadieron.`);
+    const added = fresh.slice(0, room).map((file) => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }));
+    setPhotos([...photos, ...added]);
+    setImageError(problems.length > 0 ? problems.join(" ") : undefined);
   }
 
-  async function ensureUploaded(current: File): Promise<Uploaded | { message: string }> {
-    if (uploaded.current?.file === current) return uploaded.current;
-    const { width, height } = await imageSize(current);
-    const ticket = await startVitrinaUpload(current.type, current.size);
+  function removePhoto(id: string) {
+    const gone = photos.find((photo) => photo.id === id);
+    if (gone) URL.revokeObjectURL(gone.url);
+    setPhotos(photos.filter((photo) => photo.id !== id));
+    setImageError(undefined);
+  }
+
+  function makeCover(id: string) {
+    setPhotos([...photos].sort((a, b) => Number(b.id === id) - Number(a.id === id)));
+  }
+
+  async function ensureUploaded(file: File): Promise<UploadedImage | { message: string }> {
+    const known = uploaded.current.get(file);
+    if (known) return known;
+    const size = await imageSize(file);
+    if (!size) return { message: `No pudimos abrir ${file.name}. Quítala y prueba con otra.` };
+    const ticket = await startVitrinaUpload(file.type, file.size);
     if (!ticket.ok) return { message: ticket.message };
     const { error } = await createClient()
       .storage.from("vitrina-pending")
-      .uploadToSignedUrl(ticket.path, ticket.token, current, { contentType: current.type });
-    if (error) return { message: "No pudimos subir la imagen. Intenta de nuevo." };
-    uploaded.current = { file: current, path: ticket.path, width, height };
-    return uploaded.current;
+      .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+    if (error) return { message: `No pudimos subir ${file.name}. Intenta de nuevo.` };
+    const image = { path: ticket.path, ...size };
+    uploaded.current.set(file, image);
+    return image;
   }
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -93,24 +127,26 @@ export default function SubmitWorkForm() {
     const formData = new FormData(event.currentTarget);
     const fields = parseWorkFields(workRawFromFormData(formData));
     const nextErrors: WorkFieldErrors = fields.ok ? {} : { ...fields.errors };
-    const imageError = file ? checkImageFile(file) : "Elige una imagen de tu obra.";
-    if (imageError) nextErrors.image = imageError;
+    if (photos.length === 0) nextErrors.image = "Elige al menos una foto de tu obra.";
     setErrors(nextErrors);
     setMessage(null);
-    if (Object.keys(nextErrors).length > 0 || !file) return;
+    if (Object.keys(nextErrors).length > 0) return;
 
     startTransition(async () => {
       try {
-        const upload = await ensureUploaded(file);
-        if ("message" in upload) {
-          setMessage(upload.message);
-          return;
+        const images: UploadedImage[] = [];
+        for (const [i, photo] of photos.entries()) {
+          setProgress(`Subiendo foto ${i + 1} de ${photos.length}…`);
+          const upload = await ensureUploaded(photo.file);
+          if ("message" in upload) {
+            setMessage(upload.message);
+            return;
+          }
+          images.push(upload);
         }
-        // The file already went straight to Storage: never send it through Vercel.
-        formData.delete("image");
-        formData.set("imagePath", upload.path);
-        formData.set("imageWidth", String(upload.width));
-        formData.set("imageHeight", String(upload.height));
+        setProgress(null);
+        // The files already went straight to Storage: only their names go through Vercel.
+        formData.set("images", JSON.stringify(images));
         const result = await submitVitrinaWork({ status: "idle" }, formData);
         if (result.status === "received") {
           setDone(true);
@@ -119,10 +155,12 @@ export default function SubmitWorkForm() {
         if (result.status === "error") {
           setErrors(result.errors ?? {});
           setMessage(result.message ?? null);
-          if (result.errors?.image) uploaded.current = null;
+          if (result.errors?.image) uploaded.current.clear();
         }
       } catch {
         setMessage("Algo falló. Revisa tu conexión e intenta de nuevo.");
+      } finally {
+        setProgress(null);
       }
     });
   }
@@ -156,27 +194,14 @@ export default function SubmitWorkForm() {
 
       <p className={hintClass}><span aria-hidden="true" className="text-dd-red">*</span> Obligatorio</p>
 
-      <div className="space-y-1.5">
-        <label htmlFor="image" className={`${labelClass} inline`}>Imagen de la obra</label>{" "}
-        <span aria-hidden="true" className="text-dd-red">*</span>
-        <input
-          id="image"
-          name="image"
-          type="file"
-          required
-          aria-required="true"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={onFileChange}
-          aria-invalid={Boolean(errors.image)}
-          aria-describedby={describedBy("image", true)}
-          className="block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-dd-black file:px-4 file:py-2 file:font-semibold file:text-dd-cream"
-        />
-        <p id="image-hint" className={hintClass}>Una imagen. JPG, PNG o WebP, hasta 4.5 MB.</p>
-        {preview && (
-          <img src={preview} alt="Vista previa de tu obra" className="mt-2 max-h-80 rounded-lg border border-dd-black/15 object-contain" />
-        )}
-        <ErrorText id="image-error" text={errors.image} />
-      </div>
+      <PhotoTray
+        photos={photos}
+        error={errors.image}
+        disabled={isPending}
+        onAdd={addPhotos}
+        onRemove={removePhoto}
+        onCover={makeCover}
+      />
 
       <div className="space-y-1.5">
         <label htmlFor="title" className={`${labelClass} inline`}>Título de la obra</label>{" "}
@@ -262,7 +287,7 @@ export default function SubmitWorkForm() {
       {message && <p role="alert" className="rounded-md bg-dd-red/10 px-4 py-3 text-sm font-medium text-dd-red">{message}</p>}
 
       <button type="submit" disabled={isPending} className={primaryBtn}>
-        {isPending ? "Enviando…" : "Enviar a revisión"}
+        {isPending ? (progress ?? "Enviando…") : "Enviar a revisión"}
       </button>
     </form>
   );

@@ -17,11 +17,28 @@ const dateFormat = new Intl.DateTimeFormat("es-PR", { dateStyle: "medium", timeS
 export default function VitrinaReviewCard({ work }: { work: AdminWork }) {
   return (
     <article aria-label={work.title} className="grid gap-5 rounded-xl border border-dd-black/15 bg-white p-4 md:grid-cols-[220px_1fr] md:p-5">
-      <div className="overflow-hidden rounded-lg bg-dd-black/5">
-        {work.imageUrl ? (
-          <img src={work.imageUrl} alt={work.title} loading="lazy" className="h-64 w-full object-contain md:h-72" />
-        ) : (
-          <p className="p-6 text-sm text-dd-black/60">Imagen no disponible</p>
+      <div className="min-w-0">
+        <div className="overflow-hidden rounded-lg bg-dd-black/5">
+          {work.imageUrl ? (
+            <img src={work.imageUrl} alt={work.title} loading="lazy" className="h-64 w-full object-contain md:h-72" />
+          ) : (
+            <p className="p-6 text-sm text-dd-black/65">Imagen no disponible</p>
+          )}
+        </div>
+        {work.extraImageUrls.length > 0 && (
+          <ul aria-label={`Más fotos de ${work.title}`} className="mt-2 grid grid-cols-5 gap-1.5 md:grid-cols-3">
+            {work.extraImageUrls.map((url, i) => (
+              <li key={url ?? i}>
+                {url ? (
+                  <a href={url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-md bg-dd-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dd-red/40">
+                    <img src={url} alt={`Foto ${i + 2} (se abre en otra pestaña)`} loading="lazy" className="aspect-square w-full object-contain" />
+                  </a>
+                ) : (
+                  <span className="grid aspect-square place-items-center rounded-md bg-dd-black/5 p-1 text-center text-xs text-dd-black/65">Foto {i + 2} no disponible</span>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
       <div className="min-w-0 space-y-3">
@@ -65,7 +82,7 @@ export default function VitrinaReviewCard({ work }: { work: AdminWork }) {
           )}
           <DeleteButton
             action={deleteWorkAction.bind(null, work.id)}
-            confirmMessage="¿Eliminar esta obra y su imagen? No se puede deshacer."
+            confirmMessage="¿Eliminar esta obra y sus fotos? No se puede deshacer."
           />
         </div>
       </div>
