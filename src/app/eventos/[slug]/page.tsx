@@ -359,7 +359,7 @@ export default async function EventPage({ params }: Props) {
                     </ul>
                   </section>
                 )}
-                {sponsors.length > 0 && <Sponsors sponsors={sponsors} titleClass={SECTION_TITLE} logoClass="h-24" />}
+                {sponsors.length > 0 && <Sponsors sponsors={sponsors} titleClass={SECTION_TITLE} logoClass="h-16 sm:h-24" />}
               </div>
             )}
           </div>
