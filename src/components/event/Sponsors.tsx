@@ -2,7 +2,7 @@
 
 import type { EventSponsor } from "@/content/event-scenes";
 
-/** "Auspicia" row: each sponsor's logo with its name. Colors come from the parent. */
+/** "Auspicia" row: the sponsors' logos on one line. Colors come from the parent. */
 export default function Sponsors({
   sponsors,
   titleClass,
@@ -17,9 +17,9 @@ export default function Sponsors({
   return (
     <section aria-label="Auspiciadores">
       <Title className={titleClass}>{sponsors.length === 1 ? "Auspicia" : "Auspician"}</Title>
-      <ul className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-4">
+      <ul className="mt-3 flex items-center gap-6 sm:gap-8">
         {sponsors.map(({ name, logo }) => (
-          <li key={name} className="flex items-center gap-3">
+          <li key={name}>
             {logo.wordmark ? (
               <span
                 role="img"
@@ -28,10 +28,7 @@ export default function Sponsors({
                 style={{ aspectRatio: `${logo.width} / ${logo.height}`, mask: `url(${logo.src}) center / contain no-repeat` }}
               />
             ) : (
-              <>
-                <img src={logo.src} width={logo.width} height={logo.height} alt="" loading="lazy" className={`w-auto shrink-0 ${logoClass}`} />
-                <span className="max-w-[13rem] text-pretty font-bold leading-snug">{name}</span>
-              </>
+              <img src={logo.src} width={logo.width} height={logo.height} alt={name} loading="lazy" className={`w-auto max-w-none ${logoClass}`} />
             )}
           </li>
         ))}

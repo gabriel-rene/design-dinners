@@ -3,7 +3,7 @@
 
 export type EventSponsor = {
   name: string;
-  /** `wordmark`: a one-color logo that spells the name. It takes the text color, and the name is not repeated. */
+  /** `wordmark`: a one-color logo that spells the name. It takes the text color. */
   logo: { src: string; width: number; height: number; wordmark?: boolean };
 };
 
