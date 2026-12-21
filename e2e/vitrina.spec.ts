@@ -106,6 +106,8 @@ test.describe("La Vitrina", () => {
     await slide.getByRole("button", { name: "Foto siguiente" }).click();
     await expect(second).toBeInViewport({ ratio: 0.9 });
     await expect(slide.getByText("Foto 2 de 2")).toBeAttached();
+    // On the last photo the arrow stays, so keyboard focus is not lost.
+    await expect(slide.getByRole("button", { name: "Foto siguiente" })).toBeFocused();
     await page.keyboard.press("ArrowLeft");
     await expect(first).toBeInViewport({ ratio: 0.9 });
     // Papitas still work on top of the strip.

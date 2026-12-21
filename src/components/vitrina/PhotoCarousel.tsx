@@ -39,13 +39,15 @@ function Photo({ image, alt, eager }: { image: WorkImage; alt: string; eager: bo
   );
 }
 
-function Arrow({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
+/** At the first or last photo it dims but stays, so keyboard focus is never lost. */
+function Arrow({ side, end, onClick }: { side: "left" | "right"; end: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={end ? undefined : onClick}
+      aria-disabled={end}
       aria-label={side === "left" ? "Foto anterior" : "Foto siguiente"}
-      className={`absolute top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-dd-cream transition-colors hover:bg-dd-cream hover:text-dd-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dd-yellow md:grid ${
+      className={`absolute top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-dd-cream transition-[background-color,color,opacity] hover:bg-dd-cream hover:text-dd-black aria-disabled:cursor-default aria-disabled:opacity-35 aria-disabled:hover:bg-black/55 aria-disabled:hover:text-dd-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dd-yellow md:grid ${
         side === "left" ? "left-3" : "right-3"
       }`}
     >
@@ -88,8 +90,8 @@ export default function PhotoCarousel({ work, eager }: { work: PublicWork; eager
         ))}
       </div>
 
-      {current > 0 && <Arrow side="left" onClick={() => move(-1)} />}
-      {current < images.length - 1 && <Arrow side="right" onClick={() => move(1)} />}
+      <Arrow side="left" end={current === 0} onClick={() => move(-1)} />
+      <Arrow side="right" end={current === images.length - 1} onClick={() => move(1)} />
 
       {/* On phones the feed's header pills float over the top edge: sit below them. */}
       <div className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] z-10 flex justify-center md:top-4">
