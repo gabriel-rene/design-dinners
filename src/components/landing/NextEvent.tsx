@@ -2,7 +2,7 @@
 
 import BrandImage from "@/components/BrandImage";
 import EventCard from "@/components/EventCard";
-import { EVENT_SCENES } from "@/content/event-scenes";
+import { eventScene } from "@/content/event-scenes";
 import { eventSummary } from "@/lib/event-description";
 import type { EventWithSpeakers } from "@/lib/types";
 import {
@@ -73,7 +73,7 @@ export default function NextEvent({
 }) {
   const featured = upcoming[0];
   const rest = upcoming.slice(1);
-  const scene = featured?.slug ? EVENT_SCENES[featured.slug] : undefined;
+  const scene = eventScene(featured?.slug);
   const summary = featured?.description ? eventSummary(featured.description) : null;
 
   return (
