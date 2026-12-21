@@ -18,6 +18,8 @@ function service() {
 }
 
 export const FIXTURE_IMAGE = "public/brand/mesa-comunidad.jpg";
+export const FIXTURE_PNG = "public/brand/mascot-email.png";
+export const FIXTURE_SVG = "public/brand/mascot-full-color.svg";
 
 /** Inserts a published piece straight into Supabase and returns its id. */
 export async function createPublishedWork(title: string, publishedAt: Date): Promise<string> {
@@ -52,14 +54,15 @@ export async function findWorkId(title: string): Promise<string | null> {
   return (data?.id as string | undefined) ?? null;
 }
 
-/** Deletes every piece whose title contains `stamp`, with its image. */
+/** Deletes every piece whose title contains `stamp`, with its images. */
 export async function cleanupWorks(stamp: string): Promise<void> {
   const db = service();
-  const { data } = await db.from("vitrina_works").select("id,image_path").like("title", `%${stamp}%`);
+  const { data } = await db.from("vitrina_works").select("id,image_path,extra_images").like("title", `%${stamp}%`);
   for (const row of data ?? []) {
-    await db.storage.from("vitrina-pending").remove([row.image_path]);
-    await db.storage.from("vitrina").remove([row.image_path]);
-    await db.from("vitrina_uploads").delete().eq("path", row.image_path);
+    const paths = [row.image_path, ...(row.extra_images as { path: string }[]).map((image) => image.path)];
+    await db.storage.from("vitrina-pending").remove(paths);
+    await db.storage.from("vitrina").remove(paths);
+    await db.from("vitrina_uploads").delete().in("path", paths);
   }
   await db.from("vitrina_works").delete().like("title", `%${stamp}%`);
 }

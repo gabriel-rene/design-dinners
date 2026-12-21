@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { loadMoreWorks } from "@/app/vitrina/actions";
 import type { PublicWork } from "@/lib/vitrina/types";
 
+import { scrollPhotos } from "./PhotoCarousel";
 import WorkSlide from "./WorkSlide";
 
 type LoadState = "idle" | "loading" | "error";
@@ -112,6 +113,11 @@ export default function VitrinaFeed({
       } else if (event.key === "ArrowUp" || event.key === "k") {
         event.preventDefault();
         go(-1);
+      } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        const photos = scroller.current?.querySelector(`[data-index="${active}"] [data-photos]`);
+        if (!photos) return;
+        event.preventDefault();
+        scrollPhotos(photos, event.key === "ArrowRight" ? 1 : -1);
       } else if (event.key === "h") {
         toggleText();
       }
@@ -120,7 +126,7 @@ export default function VitrinaFeed({
     // Marks the feed as keyboard-ready (after hydration); e2e waits on it.
     scroller.current?.setAttribute("data-keys-ready", "");
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, toggleText]);
+  }, [active, go, toggleText]);
 
   const pill = `pointer-events-auto inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold backdrop-blur transition-colors sm:px-3.5 sm:text-sm ${focusRing}`;
   const cta = `inline-flex h-12 items-center rounded-full border-2 border-dd-black bg-dd-red px-7 font-display text-base font-bold uppercase tracking-wide text-dd-cream dd-btn dd-btn--on-dark ${focusRing}`;

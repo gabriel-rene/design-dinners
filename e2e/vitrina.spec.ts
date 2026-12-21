@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { loginAsAdmin } from "./helpers/login";
-import { FIXTURE_IMAGE, cleanupWorks, createPublishedWork, findWorkId, hasLocalSupabase } from "./helpers/vitrina";
+import { FIXTURE_IMAGE, FIXTURE_PNG, FIXTURE_SVG, cleanupWorks, createPublishedWork, findWorkId, hasLocalSupabase } from "./helpers/vitrina";
 
 test.describe("La Vitrina", () => {
   test.skip(!hasLocalSupabase, "needs local Supabase + SUPABASE_SERVICE_ROLE_KEY (run with --env-file)");
@@ -18,9 +18,9 @@ test.describe("La Vitrina", () => {
     await page.goto("/vitrina/enviar");
     await page.getByRole("button", { name: "Enviar a revisión" }).click();
     await expect(page.getByText("Escribe tu nombre.")).toBeVisible();
-    await expect(page.getByText("Elige una imagen de tu obra.")).toBeVisible();
+    await expect(page.getByText("Elige al menos una foto de tu obra.")).toBeVisible();
 
-    await page.getByLabel("Imagen de la obra").setInputFiles(FIXTURE_IMAGE);
+    await page.getByLabel("Fotos de la obra").setInputFiles(FIXTURE_IMAGE);
     await page.getByLabel("Título de la obra").fill(title);
     await page.getByLabel("Nombre", { exact: true }).fill("Ana Prueba");
     await page.getByLabel("Rol o disciplina").fill("Ilustradora");
@@ -61,6 +61,57 @@ test.describe("La Vitrina", () => {
     // Giving from the rail button sends fries flying too.
     await slide.getByRole("button", { name: "Dar papitas" }).click();
     await expect(slide.getByTestId("fries-burst")).toBeAttached();
+    await expect(slide.getByTestId("fries-count")).toHaveText("1");
+  });
+
+  test("several photos: pick, remove, choose the cover, then swipe sideways", async ({ page }) => {
+    const title = `Serie ${stamp}`;
+    await page.goto("/vitrina/enviar");
+    const tray = page.getByLabel("Fotos de la obra");
+    await tray.setInputFiles([FIXTURE_IMAGE, FIXTURE_SVG]);
+    // The good one stays, the bad one is named.
+    await expect(page.getByText("1 de 6")).toBeVisible();
+    await expect(page.getByText(/mascot-full-color\.svg: La imagen debe ser JPG, PNG o WebP\./)).toBeVisible();
+    // A second pick adds to the first; the same file twice counts once.
+    await tray.setInputFiles([FIXTURE_IMAGE, FIXTURE_PNG]);
+    await expect(page.getByText("2 de 6")).toBeVisible();
+    await page.getByRole("button", { name: "Usar la foto 2 de portada" }).click();
+    await expect(page.getByRole("img", { name: /^Foto 1: mascot-email\.png/ })).toBeVisible();
+    await page.getByRole("button", { name: "Quitar foto 2" }).click();
+    await expect(page.getByText("1 de 6")).toBeVisible();
+    await tray.setInputFiles([FIXTURE_IMAGE]);
+
+    await page.getByLabel("Título de la obra").fill(title);
+    await page.getByLabel("Nombre", { exact: true }).fill("Ana Prueba");
+    await page.getByLabel("Rol o disciplina").fill("Ilustradora");
+    await page.getByLabel("Correo electrónico").fill("ana@ejemplo.com");
+    await page.getByLabel("Instagram").fill("@ana.prueba");
+    await page.getByLabel("Esta obra es mía y autorizo que se muestre en Design Dinners.").check();
+    await page.getByRole("button", { name: "Enviar a revisión" }).click();
+    await expect(page.getByRole("heading", { name: "¡Gracias!" })).toBeVisible();
+
+    await loginAsAdmin(page);
+    await page.goto("/admin/vitrina");
+    const card = page.getByRole("article", { name: title });
+    await expect(card.getByRole("list", { name: `Más fotos de ${title}` }).getByRole("listitem")).toHaveCount(1);
+    await card.getByRole("button", { name: "Aprobar" }).click();
+    await expect(card).toBeHidden();
+
+    await page.goto(`/vitrina/${await findWorkId(title)}`);
+    await page.locator("[data-keys-ready]").waitFor({ state: "attached" });
+    const slide = page.getByRole("article", { name: `${title}, por Ana Prueba` });
+    const [first, second] = [1, 2].map((n) => slide.getByRole("img", { name: `${title}, foto ${n} de 2` }));
+    await expect(first).toBeInViewport();
+    await expect(second).not.toBeInViewport();
+    await slide.getByRole("button", { name: "Foto siguiente" }).click();
+    await expect(second).toBeInViewport({ ratio: 0.9 });
+    await expect(slide.getByText("Foto 2 de 2")).toBeAttached();
+    // On the last photo the arrow stays, so keyboard focus is not lost.
+    await expect(slide.getByRole("button", { name: "Foto siguiente" })).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(first).toBeInViewport({ ratio: 0.9 });
+    // Papitas still work on top of the strip.
+    await first.dblclick();
     await expect(slide.getByTestId("fries-count")).toHaveText("1");
   });
 

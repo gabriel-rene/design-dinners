@@ -6,7 +6,7 @@ import { formatEventDate, formatEventTime } from "./format";
 import { buildIcs } from "./ics";
 import type { EventRow } from "./types";
 
-export type RsvpEmailKind = "confirmed" | "waitlist" | "promoted" | "reminder" | "final";
+export type RsvpEmailKind = "confirmed" | "waitlist" | "promoted" | "reminder" | "final" | "feedback";
 
 export type RsvpEmailInput = {
   kind: RsvpEmailKind;
@@ -19,6 +19,8 @@ export type RsvpEmailInput = {
   whatsappGroupUrl: string | null;
   /** The guest's "liberar mi puesto" page. Null = fall back to "reply to this email". */
   cancelUrl: string | null;
+  /** The guest's opinion form. Only used by the "feedback" email. */
+  feedbackUrl?: string | null;
   now?: Date;
 };
 
@@ -102,6 +104,15 @@ function copyFor(input: RsvpEmailInput, title: string, time: string): Copy {
         ...RED_HEADER,
         lead: "Hoy es el día. Aquí tienes cómo llegar.",
       };
+    case "feedback":
+      return {
+        subject: `¿Cómo estuvo? ${title}`,
+        preheader: "Dale estrellas y dinos qué mejorar. Toma un minuto.",
+        kicker: "Tu opinión",
+        title: "¿Cómo estuvo?",
+        ...YELLOW_HEADER,
+        lead: "Dinos cómo te fue para que la próxima quede mejor. Toma un minuto y tu respuesta nos llega sin tu nombre. ¿No pudiste ir? También nos ayuda saberlo.",
+      };
     case "confirmed":
       return {
         subject: `Tienes puesto: ${title}`,
@@ -143,7 +154,8 @@ export function buildRsvpEmail(input: RsvpEmailInput): RsvpEmail {
   const copy = copyFor(input, title, time);
   const when = `${formatEventDate(input.event.event_date, now)} · ${time}`;
   const seat = seatLabel(input);
-  const holdsSeat = input.kind !== "waitlist";
+  const isFeedback = input.kind === "feedback";
+  const holdsSeat = input.kind !== "waitlist" && !isFeedback;
   const newSeat = input.kind === "confirmed" || input.kind === "promoted";
   const isReminder = input.kind === "reminder" || input.kind === "final";
   const mascotSrc = `${new URL(input.eventUrl).origin}/brand/mascot-email.png`;
@@ -169,7 +181,9 @@ export function buildRsvpEmail(input: RsvpEmailInput): RsvpEmail {
 
   // Buttons, in order. The same list feeds the HTML and the plain text.
   const actions: Action[] = [];
-  if (isReminder && input.event.location) {
+  if (isFeedback) {
+    if (input.feedbackUrl) actions.push({ href: input.feedbackUrl, label: "Dar mi opinión", bg: C.red, ink: C.cream });
+  } else if (isReminder && input.event.location) {
     actions.push({ href: mapsUrl(input.event.location), label: "Cómo llegar", bg: C.black, ink: C.cream });
   } else {
     actions.push({ href: input.eventUrl, label: "Ver el evento", bg: C.black, ink: C.cream });
@@ -177,7 +191,7 @@ export function buildRsvpEmail(input: RsvpEmailInput): RsvpEmail {
   if (input.kind === "waitlist" && input.whatsappGroupUrl) {
     actions.push({ href: input.whatsappGroupUrl, label: "Únete al WhatsApp para la próxima", bg: C.red, ink: C.cream });
   }
-  if (input.cancelUrl) {
+  if (input.cancelUrl && !isFeedback) {
     actions.push({
       href: input.cancelUrl,
       label: holdsSeat ? "No puedo ir: liberar mi puesto" : "Salir de la lista de espera",
@@ -189,6 +203,12 @@ export function buildRsvpEmail(input: RsvpEmailInput): RsvpEmail {
     .map((a, i) => `<tr><td${i ? ' style="padding-top:10px;"' : ""}>${button(a.href, a.label, a.bg, a.ink)}</td></tr>`)
     .join("");
 
+  // The opinion email greets instead: "A nombre de" would clash with "sin tu nombre".
+  const nameLine = isFeedback ? `Hola, ${oneLine(input.guestName).split(" ")[0]}` : input.guestName;
+  const nameLabel = isFeedback
+    ? ""
+    : `<p style="margin:0;font-family:${BODY};font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${C.brown};">A nombre de</p>
+`;
   const calendarNote = newSeat
     ? `<p style="margin:12px 0 0;font-family:${BODY};font-size:13px;line-height:19px;color:${C.black};text-align:center;">Abre el archivo adjunto para añadirlo a tu calendario.</p>`
     : "";
@@ -227,8 +247,7 @@ export function buildRsvpEmail(input: RsvpEmailInput): RsvpEmail {
 </tr></table>
 </td></tr>
 <tr><td style="padding:18px 20px 4px;">
-<p style="margin:0;font-family:${BODY};font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${C.brown};">A nombre de</p>
-<p style="margin:4px 0 14px;font-family:${DISPLAY};font-size:26px;font-weight:700;line-height:28px;color:${C.black};word-break:break-word;">${escapeHtml(input.guestName)}</p>
+${nameLabel}<p style="margin:4px 0 14px;font-family:${DISPLAY};font-size:26px;font-weight:700;line-height:28px;color:${C.black};word-break:break-word;">${escapeHtml(nameLine)}</p>
 <p style="margin:0 0 16px;font-family:${BODY};font-size:15px;line-height:23px;color:${C.black};">${escapeHtml(copy.lead)}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${detailRows.join("")}</table>
 </td></tr>
@@ -250,7 +269,7 @@ export function buildRsvpEmail(input: RsvpEmailInput): RsvpEmail {
   const textLines = [
     copy.title,
     "",
-    `A nombre de: ${input.guestName}`,
+    isFeedback ? nameLine : `A nombre de: ${input.guestName}`,
     copy.lead,
     "",
     ...details.map(([l, v]) => `${l}: ${v}`),

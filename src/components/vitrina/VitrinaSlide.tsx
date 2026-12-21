@@ -1,12 +1,12 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- Supabase Storage image, same as BrandImage */
 import { useState, type ReactNode } from "react";
 
 import ShareButton from "@/components/event/ShareButton";
 import type { PublicWork } from "@/lib/vitrina/types";
 import { BADGE_LABEL, LINK_KEYS, LINK_LABEL } from "@/lib/vitrina/validate";
 
+import PhotoCarousel from "./PhotoCarousel";
 import TextToggleButton from "./TextToggleButton";
 
 const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dd-yellow";
@@ -51,24 +51,7 @@ export default function VitrinaSlide({
         {...frameProps}
         className="relative h-full w-full touch-manipulation select-none overflow-clip bg-dd-black md:aspect-[9/16] md:w-auto md:max-w-full md:rounded-2xl md:shadow-[0_0_0_1px_rgb(248_227_202/0.12)]"
       >
-        <img
-          src={work.imageUrl}
-          alt=""
-          aria-hidden
-          loading={eager ? "eager" : "lazy"}
-          draggable={false}
-          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl"
-        />
-        <img
-          src={work.imageUrl}
-          alt={work.title}
-          width={work.imageWidth}
-          height={work.imageHeight}
-          loading={eager ? "eager" : "lazy"}
-          fetchPriority={eager ? "high" : "auto"}
-          draggable={false}
-          className="relative h-full w-full object-contain"
-        />
+        <PhotoCarousel work={work} eager={eager} />
         {overlay}
 
         {/* Top scrim: the floating header pills sit over this on phones. */}

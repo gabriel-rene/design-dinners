@@ -67,6 +67,13 @@ describe.skipIf(!isLocal || !serviceKey || !anonKey)("vitrina schema (local Supa
     await expect(makeWork({ link_website: null })).rejects.toMatchObject({ code: "23514" });
   });
 
+  it("allows at most 5 extra photos, always as a list", async () => {
+    const extra = (n: number) => Array.from({ length: n }, () => ({ path: `${randomUUID()}.png`, width: 1, height: 1 }));
+    await expect(makeWork({ extra_images: extra(5) })).resolves.toBeTypeOf("string");
+    await expect(makeWork({ extra_images: extra(6) })).rejects.toMatchObject({ code: "23514" });
+    await expect(makeWork({ extra_images: { path: "x" } })).rejects.toMatchObject({ code: "23514" });
+  });
+
   it("a published row needs published_at", async () => {
     await expect(makeWork({ status: "published", published_at: null })).rejects.toMatchObject({ code: "23514" });
     const id = await makeWork();
