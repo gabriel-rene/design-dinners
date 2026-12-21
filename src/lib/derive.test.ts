@@ -12,6 +12,7 @@ function makeEvent(
     title: overrides.title ?? "Cena de diseño",
     description: overrides.description ?? null,
     event_date: overrides.event_date,
+    end_date: null,
     location: overrides.location ?? null,
     event_type: overrides.event_type ?? "cena",
     registration_url: overrides.registration_url ?? null,

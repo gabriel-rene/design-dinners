@@ -21,6 +21,7 @@ export type EventFormDefaults = {
   title?: string;
   description?: string | null;
   event_date?: string; // datetime-local value (YYYY-MM-DDTHH:mm)
+  end_date?: string; // same format; empty = no end time
   location?: string | null;
   event_type?: string;
   registration_url?: string | null;
@@ -101,6 +102,23 @@ export default function EventForm({
             defaultValue={defaults.event_date ?? ""}
             className={inputClass}
           />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label htmlFor="end_date" className={labelClass}>
+            Hora de cierre
+          </label>
+          <input
+            id="end_date"
+            name="end_date"
+            type="datetime-local"
+            defaultValue={defaults.end_date ?? ""}
+            aria-describedby="end_date-hint"
+            className={inputClass}
+          />
+          <p id="end_date-hint" className={hintClass}>
+            Para el calendario de los invitados. Vacío = 2 horas.
+          </p>
         </div>
 
         <div className="flex flex-col gap-2">

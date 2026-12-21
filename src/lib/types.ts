@@ -11,6 +11,8 @@ export interface EventRow {
   title: string;
   description: string | null;
   event_date: string;
+  /** Null = the calendar file assumes 2 hours. */
+  end_date: string | null;
   location: string | null;
   event_type: "cena" | "taller" | "otro";
   registration_url: string | null;

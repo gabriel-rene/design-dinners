@@ -28,6 +28,22 @@ describe("buildIcs", () => {
     expect(lines).toContain("DTSTAMP:20261002T120000Z");
   });
 
+  it("ends at the event's own end time when it has one", () => {
+    const out = buildIcs(
+      {
+        id: "id-1",
+        title: "Roadtrip",
+        description: null,
+        location: null,
+        event_date: "2027-01-16T14:00:00Z",
+        end_date: "2027-01-16T21:00:00Z",
+      },
+      "https://designdinners.com/eventos/id-1",
+    );
+    expect(out).toContain("DTSTART:20270116T140000Z");
+    expect(out).toContain("DTEND:20270116T210000Z");
+  });
+
   it("escapes commas, semicolons and newlines", () => {
     expect(ics).toContain("SUMMARY:Cena de Bienvenida\\, vol. 1");
     expect(ics).toContain("Una mesa larga\\; buena comida.\\nTrae preguntas.");

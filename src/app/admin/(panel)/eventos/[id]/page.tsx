@@ -63,6 +63,7 @@ export default async function EditarEventoPage({
             title: event.title,
             description: event.description,
             event_date: toDatetimeLocal(event.event_date),
+            end_date: event.end_date ? toDatetimeLocal(event.end_date) : "",
             location: event.location,
             event_type: event.event_type,
             registration_url: event.registration_url,

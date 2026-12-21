@@ -1,5 +1,6 @@
 // Minimal RFC 5545 calendar file for one event.
-const DURATION_MS = 2 * 60 * 60 * 1000;
+/** Length used when the event has no end time. */
+const DEFAULT_DURATION_MS = 2 * 60 * 60 * 1000;
 
 function stamp(date: Date): string {
   return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -34,11 +35,19 @@ function fold(line: string): string {
 }
 
 export function buildIcs(
-  event: { id: string; title: string; description: string | null; location: string | null; event_date: string },
+  event: {
+    id: string;
+    title: string;
+    description: string | null;
+    location: string | null;
+    event_date: string;
+    end_date?: string | null;
+  },
   url: string,
   now: Date = new Date(),
 ): string {
   const start = new Date(event.event_date);
+  const end = event.end_date ? new Date(event.end_date) : new Date(start.getTime() + DEFAULT_DURATION_MS);
   const description = [event.description, url].filter(Boolean).join("\n\n");
   const lines = [
     "BEGIN:VCALENDAR",
@@ -50,7 +59,7 @@ export function buildIcs(
     `UID:${event.id}@designdinners`,
     `DTSTAMP:${stamp(now)}`,
     `DTSTART:${stamp(start)}`,
-    `DTEND:${stamp(new Date(start.getTime() + DURATION_MS))}`,
+    `DTEND:${stamp(end)}`,
     `SUMMARY:${escapeText(event.title)}`,
     `DESCRIPTION:${escapeText(description)}`,
     ...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),

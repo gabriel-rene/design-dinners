@@ -8,6 +8,7 @@ const event = {
   description: "Una mesa larga.",
   location: "Morena Coffee, Santurce",
   event_date: "2026-10-15T23:00:00Z",
+  end_date: null,
 };
 
 function input(overrides: Partial<RsvpEmailInput> = {}): RsvpEmailInput {

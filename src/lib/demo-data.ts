@@ -37,6 +37,7 @@ export const DEMO_EVENTS: EventWithSpeakers[] = [
     description:
       "Una mesa larga, buena comida y conversación honesta sobre el oficio del diseño.",
     event_date: new Date(buildTime + 14 * DAY).toISOString(),
+    end_date: null,
     location: "Ciudad de México",
     event_type: "cena",
     registration_url: null,
@@ -58,6 +59,7 @@ export const DEMO_EVENTS: EventWithSpeakers[] = [
     title: "Taller de Tipografía Editorial",
     description: "Un taller práctico sobre jerarquía y ritmo tipográfico.",
     event_date: new Date(buildTime - 45 * DAY).toISOString(),
+    end_date: null,
     location: "Ciudad de México",
     event_type: "taller",
     registration_url: null,
