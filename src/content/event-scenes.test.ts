@@ -9,10 +9,10 @@ describe("eventScene", () => {
     expect(eventScene("design-dinners-en-la-montana")?.ridge.src).toBe("/events/cayey/ridge-1200.webp");
   });
 
-  it("lists the sponsors on the Cayey poster, with logo files that exist", () => {
+  it("lists the Cayey sponsors, with logo files that exist", () => {
     const sponsors = eventScene("design-dinners-en-la-montana")?.sponsors ?? [];
-    expect(sponsors.map((s) => s.name)).toEqual(["Sofrito Tours"]);
-    for (const { logo } of sponsors) expect(existsSync(`public${logo.src}`)).toBe(true);
+    expect(sponsors.map((s) => s.name)).toEqual(["Sofrito Tours", "Museo de Arte Dr. Pío López Martínez, UPR Cayey", "Tembol"]);
+    for (const { logo } of sponsors) if (logo) expect(existsSync(`public${logo.src}`)).toBe(true);
   });
 
   it("has nothing for other events or a missing slug", () => {
