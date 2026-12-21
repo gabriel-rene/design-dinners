@@ -9,6 +9,7 @@ import BrandImage from "@/components/BrandImage";
 import EventDetails from "@/components/event/EventDetails";
 import RsvpPanel from "@/components/event/RsvpPanel";
 import ShareButton from "@/components/event/ShareButton";
+import Sponsors from "@/components/event/Sponsors";
 import SpeakerSpotlight from "@/components/SpeakerSpotlight";
 import About from "@/components/landing/About";
 import { eventScene } from "@/content/event-scenes";
@@ -128,7 +129,8 @@ export default async function EventPage({ params }: Props) {
 
   const mode = rsvpMode(event);
   const isPast = mode === "closed";
-  const hasScene = eventScene(event.slug) !== undefined;
+  const scene = eventScene(event.slug);
+  const sponsors = scene?.sponsors ?? [];
   const url = `${SITE}${eventPath(event)}`;
   const whatsappGroup = JOIN_PATH;
   const parts = formatDateParts(event.event_date);
@@ -194,7 +196,7 @@ export default async function EventPage({ params }: Props) {
                 }`}
               />
               {/* The sticker would cover the poster lettering of a scene event. */}
-              {!hasScene && (
+              {!scene && (
                 <p
                   aria-hidden
                   className={`absolute -right-2 -top-4 flex w-[74px] rotate-[4deg] flex-col items-center rounded-xl border-2 border-dd-black pb-2 pt-1.5 shadow-[2px_3px_0_0_#000] md:-right-5 md:-top-5 md:w-[88px] md:rounded-[14px] md:pb-2.5 md:pt-2 md:shadow-[3px_4px_0_0_#000] ${
@@ -342,7 +344,7 @@ export default async function EventPage({ params }: Props) {
             )}
 
             {/* About + speakers */}
-            {(event.description || tableSpeakers.length > 0) && (
+            {(event.description || tableSpeakers.length > 0 || sponsors.length > 0) && (
               <div id="detalles" className="mt-11 flex scroll-mt-6 flex-col gap-9 px-5 md:mt-10 md:border-t-2 md:border-dd-black md:px-0 md:pt-8">
                 {event.description && <EventDetails description={event.description} titleClass={SECTION_TITLE} />}
                 {tableSpeakers.length > 0 && (
@@ -357,6 +359,7 @@ export default async function EventPage({ params }: Props) {
                     </ul>
                   </section>
                 )}
+                {sponsors.length > 0 && <Sponsors sponsors={sponsors} titleClass={SECTION_TITLE} logoClass="h-24" />}
               </div>
             )}
           </div>
