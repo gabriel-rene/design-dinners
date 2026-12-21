@@ -7,6 +7,7 @@ import type { FormState } from "@/components/admin/formStyles";
 import { isValidHttpUrl, uploadImageIfPresent } from "@/lib/admin-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { parseEndDate } from "@/lib/event-end";
 import { parseCapacity } from "@/lib/rsvp";
 import { slugify, uniqueSlug } from "@/lib/slug";
 
@@ -16,6 +17,7 @@ type ParsedEvent = {
   title: string;
   description: string | null;
   event_date: string;
+  end_date: string | null;
   location: string | null;
   event_type: string;
   registration_url: string | null;
@@ -47,6 +49,10 @@ function parseEvent(formData: FormData): { error: string } | { value: ParsedEven
     return { error: "El enlace de registro debe ser una URL http(s) válida." };
   }
 
+  const eventDateIso = new Date(`${eventDate}:00-04:00`).toISOString();
+  const endDate = parseEndDate(formData.get("end_date"), eventDateIso);
+  if ("error" in endDate) return { error: endDate.error };
+
   const capacity = parseCapacity(formData.get("capacity"));
   if ("error" in capacity) return { error: capacity.error };
 
@@ -67,7 +73,8 @@ function parseEvent(formData: FormData): { error: string } | { value: ParsedEven
     value: {
       title,
       description: description || null,
-      event_date: new Date(`${eventDate}:00-04:00`).toISOString(),
+      event_date: eventDateIso,
+      end_date: endDate.value,
       location: location || null,
       event_type: eventType,
       registration_url: registrationUrl || null,
@@ -134,11 +141,11 @@ export async function createEvent(
     await sql.transaction((txn) => [
       txn`
         insert into events (
-          id, slug, title, description, event_date, location, event_type,
+          id, slug, title, description, event_date, end_date, location, event_type,
           registration_url, capacity, cover_image_url,
           host_name, theme_bg, theme_ink, theme_accent
         ) values (
-          ${id}, ${slug}, ${event.title}, ${event.description}, ${event.event_date},
+          ${id}, ${slug}, ${event.title}, ${event.description}, ${event.event_date}, ${event.end_date},
           ${event.location}, ${event.event_type}, ${event.registration_url},
           ${event.capacity}, ${image.url},
           ${event.host_name}, ${event.theme_bg}, ${event.theme_ink}, ${event.theme_accent}
@@ -216,6 +223,7 @@ export async function updateEvent(
           title = ${event.title},
           description = ${event.description},
           event_date = ${event.event_date},
+          end_date = ${event.end_date},
           location = ${event.location},
           event_type = ${event.event_type},
           registration_url = ${event.registration_url},

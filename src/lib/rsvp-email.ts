@@ -14,7 +14,7 @@ export type RsvpEmailInput = {
   /** Seat number (confirmed) or place in line (waitlist). Null when unknown. */
   position: number | null;
   capacity: number | null;
-  event: Pick<EventRow, "id" | "title" | "description" | "location" | "event_date">;
+  event: Pick<EventRow, "id" | "title" | "description" | "location" | "event_date" | "end_date">;
   eventUrl: string;
   whatsappGroupUrl: string | null;
   /** The guest's "liberar mi puesto" page. Null = fall back to "reply to this email". */
