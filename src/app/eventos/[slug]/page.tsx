@@ -6,11 +6,14 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { cache } from "react";
 
 import BrandImage from "@/components/BrandImage";
+import EventDetails from "@/components/event/EventDetails";
 import RsvpPanel from "@/components/event/RsvpPanel";
 import ShareButton from "@/components/event/ShareButton";
 import SpeakerSpotlight from "@/components/SpeakerSpotlight";
 import About from "@/components/landing/About";
+import { EVENT_SCENES } from "@/content/event-scenes";
 import { JOIN_PATH } from "@/lib/community";
+import { eventSummary } from "@/lib/event-description";
 import { EVENT_TYPE_LABEL, formatDateParts, formatEventDate, formatEventTime } from "@/lib/format";
 import { findPublicEvent } from "@/lib/queries";
 import { rsvpMode } from "@/lib/rsvp";
@@ -36,7 +39,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!lookup) return { title: "Evento no encontrado — Design Dinners" };
   const { event } = lookup;
   const canonicalUrl = `${SITE}${eventPath(event)}`;
-  const description = event.description ?? `${formatEventDate(event.event_date)} · ${formatEventTime(event.event_date)}`;
+  const summary = event.description ? eventSummary(event.description).text : "";
+  const description = summary || `${formatEventDate(event.event_date)} · ${formatEventTime(event.event_date)}`;
   return {
     title: `${event.title} — Design Dinners`,
     description,
@@ -124,6 +128,7 @@ export default async function EventPage({ params }: Props) {
 
   const mode = rsvpMode(event);
   const isPast = mode === "closed";
+  const hasScene = event.slug !== null && event.slug in EVENT_SCENES;
   const url = `${SITE}${eventPath(event)}`;
   const whatsappGroup = JOIN_PATH;
   const parts = formatDateParts(event.event_date);
@@ -188,16 +193,19 @@ export default async function EventPage({ params }: Props) {
                   isPast ? "grayscale-[0.85] contrast-[1.05]" : ""
                 }`}
               />
-              <p
-                aria-hidden
-                className={`absolute -right-2 -top-4 flex w-[74px] rotate-[4deg] flex-col items-center rounded-xl border-2 border-dd-black pb-2 pt-1.5 shadow-[2px_3px_0_0_#000] md:-right-5 md:-top-5 md:w-[88px] md:rounded-[14px] md:pb-2.5 md:pt-2 md:shadow-[3px_4px_0_0_#000] ${
-                  isPast ? "bg-[#FFF8EE]" : "bg-dd-yellow"
-                }`}
-              >
-                <span className={STICKER_TEXT}>{parts.weekday}</span>
-                <span className="font-display text-[34px] font-extrabold leading-none md:text-[42px]">{parts.day}</span>
-                <span className={STICKER_TEXT}>{parts.month}</span>
-              </p>
+              {/* The sticker would cover the poster lettering of a scene event. */}
+              {!hasScene && (
+                <p
+                  aria-hidden
+                  className={`absolute -right-2 -top-4 flex w-[74px] rotate-[4deg] flex-col items-center rounded-xl border-2 border-dd-black pb-2 pt-1.5 shadow-[2px_3px_0_0_#000] md:-right-5 md:-top-5 md:w-[88px] md:rounded-[14px] md:pb-2.5 md:pt-2 md:shadow-[3px_4px_0_0_#000] ${
+                    isPast ? "bg-[#FFF8EE]" : "bg-dd-yellow"
+                  }`}
+                >
+                  <span className={STICKER_TEXT}>{parts.weekday}</span>
+                  <span className="font-display text-[34px] font-extrabold leading-none md:text-[42px]">{parts.day}</span>
+                  <span className={STICKER_TEXT}>{parts.month}</span>
+                </p>
+              )}
             </div>
           </div>
 
@@ -335,15 +343,8 @@ export default async function EventPage({ params }: Props) {
 
             {/* About + speakers */}
             {(event.description || tableSpeakers.length > 0) && (
-              <div className="mt-11 flex flex-col gap-9 px-5 md:mt-10 md:border-t-2 md:border-dd-black md:px-0 md:pt-8">
-                {event.description && (
-                  <section aria-labelledby="about-title">
-                    <h2 id="about-title" className={SECTION_TITLE}>
-                      De qué se trata
-                    </h2>
-                    <p className="mt-3 max-w-[65ch] whitespace-pre-line leading-[1.65] md:text-[17px]">{event.description}</p>
-                  </section>
-                )}
+              <div id="detalles" className="mt-11 flex scroll-mt-6 flex-col gap-9 px-5 md:mt-10 md:border-t-2 md:border-dd-black md:px-0 md:pt-8">
+                {event.description && <EventDetails description={event.description} titleClass={SECTION_TITLE} />}
                 {tableSpeakers.length > 0 && (
                   <section aria-labelledby="speakers-title">
                     <h2 id="speakers-title" className={SECTION_TITLE}>

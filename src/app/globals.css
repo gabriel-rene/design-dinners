@@ -227,6 +227,21 @@
     }
   }
 
+  /* Event scene: the mountain comes up behind the heading. */
+  .dd-ridge {
+    animation: dd-ridge linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 90%;
+  }
+  @keyframes dd-ridge {
+    from {
+      transform: translateY(64px);
+    }
+    to {
+      transform: none;
+    }
+  }
+
   /* Full-bleed table photo: slow parallax drift through the viewport. */
   .dd-parallax {
     animation: dd-parallax linear both;
@@ -444,6 +459,7 @@
   .dd-marquee-track,
   .dd-reveal-title,
   .dd-reveal-plate,
+  .dd-ridge,
   .dd-parallax,
   .dd-ticket-in,
   .dd-peek,
