@@ -7,7 +7,7 @@ export type EventScene = {
 };
 
 /** Keyed by event slug. */
-export const EVENT_SCENES: Record<string, EventScene> = {
+const EVENT_SCENES: Record<string, EventScene> = {
   "design-dinners-en-la-montana": {
     ridge: {
       src: "/events/cayey/ridge-1200.webp",
@@ -17,3 +17,8 @@ export const EVENT_SCENES: Record<string, EventScene> = {
     },
   },
 };
+
+export function eventScene(slug: string | null | undefined): EventScene | undefined {
+  // Own keys only: the slug "constructor" would otherwise find Object's own.
+  return slug && Object.hasOwn(EVENT_SCENES, slug) ? EVENT_SCENES[slug] : undefined;
+}

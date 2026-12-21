@@ -11,7 +11,7 @@ import RsvpPanel from "@/components/event/RsvpPanel";
 import ShareButton from "@/components/event/ShareButton";
 import SpeakerSpotlight from "@/components/SpeakerSpotlight";
 import About from "@/components/landing/About";
-import { EVENT_SCENES } from "@/content/event-scenes";
+import { eventScene } from "@/content/event-scenes";
 import { JOIN_PATH } from "@/lib/community";
 import { eventSummary } from "@/lib/event-description";
 import { EVENT_TYPE_LABEL, formatDateParts, formatEventDate, formatEventTime } from "@/lib/format";
@@ -128,7 +128,7 @@ export default async function EventPage({ params }: Props) {
 
   const mode = rsvpMode(event);
   const isPast = mode === "closed";
-  const hasScene = event.slug !== null && event.slug in EVENT_SCENES;
+  const hasScene = eventScene(event.slug) !== undefined;
   const url = `${SITE}${eventPath(event)}`;
   const whatsappGroup = JOIN_PATH;
   const parts = formatDateParts(event.event_date);
