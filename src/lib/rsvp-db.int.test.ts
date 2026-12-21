@@ -216,4 +216,22 @@ describe.skipIf(!url)("rsvp-db (needs DATABASE_URL)", () => {
     expect(await claimNextReminder(sql, "final", dayOf)).toMatchObject({ id: first!.id });
     expect(await claimNextReminder(sql, "final", new Date("2030-03-10T23:00:00Z"))).toBeNull();
   });
+
+  it("claims the opinion email 1 to 3 days after the event ends, once per confirmed guest", async () => {
+    // Starts 8 PM on Mar 10 in Puerto Rico and ends 1 AM on Mar 11.
+    const eventId = await makeEvent({ capacity: 1, date: "2031-03-11T00:00:00Z" });
+    await sql`update events set end_date = '2031-03-11T05:00:00Z' where id = ${eventId}`;
+    await insertRsvp(sql, { eventId, name: "A", email: "f1@x.co", ipHash: null });
+    await insertRsvp(sql, { eventId, name: "B", email: "f2@x.co", ipHash: null }); // waitlist: never asked
+    const claimOn = (day: string) => claimNextReminder(sql, "feedback", new Date(`2031-03-${day}T14:00:00Z`));
+
+    expect(await claimOn("10")).toBeNull();
+    expect(await claimOn("11")).toBeNull(); // ended that same morning
+    expect(await claimOn("15")).toBeNull(); // too old
+    const guest = await claimOn("12");
+    expect(guest).toMatchObject({ eventId, name: "A" });
+    expect(await claimOn("12")).toBeNull();
+    await releaseReminder(sql, "feedback", guest!.id);
+    expect(await claimOn("14")).toMatchObject({ id: guest!.id });
+  });
 });

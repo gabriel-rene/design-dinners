@@ -15,7 +15,8 @@ export type ReminderDeps = {
 };
 
 const MAX_PER_PASS = 1000;
-const KINDS = ["reminder", "final"] as const;
+// Reminders first: if the run is cut short, the opinion form can wait a day.
+const KINDS = ["reminder", "final", "feedback"] as const;
 const sleep = (ms?: number) => (ms ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
 
 type Pass = { sent: number; failed: number; stop: boolean };
@@ -56,7 +57,11 @@ async function pass(deps: ReminderDeps, kind: ReminderKind): Promise<Pass> {
 
 /** One pass per kind, then one retry pass for any kind that had failures. */
 export async function runReminders(deps: ReminderDeps): Promise<Record<ReminderKind, Counts>> {
-  const out: Record<ReminderKind, Counts> = { reminder: { sent: 0, failed: 0 }, final: { sent: 0, failed: 0 } };
+  const out: Record<ReminderKind, Counts> = {
+    reminder: { sent: 0, failed: 0 },
+    final: { sent: 0, failed: 0 },
+    feedback: { sent: 0, failed: 0 },
+  };
   const retry: ReminderKind[] = [];
   for (const kind of KINDS) {
     const r = await pass(deps, kind);

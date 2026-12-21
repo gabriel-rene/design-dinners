@@ -87,7 +87,7 @@ describe("buildRsvpEmail", () => {
   });
 
   it("every kind shows the mascot from the site origin", () => {
-    for (const kind of ["confirmed", "waitlist", "promoted", "reminder", "final"] as const) {
+    for (const kind of ["confirmed", "waitlist", "promoted", "reminder", "final", "feedback"] as const) {
       expect(buildRsvpEmail(input({ kind })).html).toContain('src="https://designdinners.com/brand/mascot-email.png"');
     }
   });
@@ -122,6 +122,21 @@ describe("buildRsvpEmail", () => {
     expect(email.subject).toBe("Hoy: Del Diseño al Impacto · 7:00\u00a0p.\u00a0m.");
     expect(email.html).toContain("¡Nos vemos pronto!");
     expect(email.ics).toBeUndefined();
+  });
+
+  it("feedback: one button to the form, nothing about cancelling or the calendar", () => {
+    const feedbackUrl = "https://designdinners.com/opinion/tok";
+    const email = buildRsvpEmail(input({ kind: "feedback", position: null, feedbackUrl }));
+    expect(email.subject).toBe("¿Cómo estuvo? Del Diseño al Impacto");
+    expect(email.ics).toBeUndefined();
+    expect(email.html.match(/<a href=/g)).toHaveLength(1);
+    for (const body of [email.html, email.text]) {
+      expect(body).toContain(feedbackUrl);
+      expect(body).toContain("Dar mi opinión");
+      expect(body).toContain("sin tu nombre");
+      expect(body).not.toContain("/reservas/cancelar/");
+      expect(body).not.toContain("Contesta este correo");
+    }
   });
 
   it("reminders without a location link to the event instead of maps", () => {

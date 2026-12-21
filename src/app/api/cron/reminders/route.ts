@@ -1,5 +1,6 @@
-// Daily reminder job (vercel.json cron: 10 AM Puerto Rico, plus a noon run that
-// only picks up guests a failed send left behind). Vercel calls it with
+// Daily guest emails: reminders before an event and the opinion form after it
+// (vercel.json cron: 10 AM Puerto Rico, plus a noon run that only picks up
+// guests a failed send left behind). Vercel calls it with
 // `Authorization: Bearer $CRON_SECRET`. No secret configured → 401 for everyone.
 import { getDb, hasDatabaseConfig } from "@/lib/db";
 import { runReminders } from "@/lib/reminders";

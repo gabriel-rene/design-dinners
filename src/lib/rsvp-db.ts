@@ -114,7 +114,8 @@ export async function setEventCapacity(sql: Sql, eventId: string, capacity: numb
   return rows.length > 0;
 }
 
-export type ReminderKind = "reminder" | "final";
+/** Emails the daily job sends: the day before, the day of, and the opinion form after. */
+export type ReminderKind = "reminder" | "final" | "feedback";
 export type ReminderTarget = { id: string; eventId: string; name: string; email: string; cancelToken: string };
 export type CancelLookup = {
   name: string;
@@ -203,6 +204,23 @@ export async function cancelRsvpByToken(sql: Sql, token: string): Promise<Cancel
  */
 export async function claimNextReminder(sql: Sql, kind: ReminderKind, now: Date): Promise<ReminderTarget | null> {
   const at = now.toISOString();
+  if (kind === "feedback") {
+    // Normally the morning after the event ends. Up to 3 days after, so a run
+    // that failed can catch up, and never for older events.
+    const rows = (await sql`
+      update rsvps set feedback_sent_at = now()
+      where id = (
+        select r.id from rsvps r join events e on e.id = r.event_id
+        where r.status = 'confirmed' and r.feedback_sent_at is null
+          and (${at}::timestamptz at time zone 'America/Puerto_Rico')::date
+            - (coalesce(e.end_date, e.event_date) at time zone 'America/Puerto_Rico')::date between 1 and 3
+        order by r.created_at limit 1
+        for update of r skip locked
+      )
+      returning id, event_id as "eventId", name, email, cancel_token::text as "cancelToken"
+    `) as ReminderTarget[];
+    return rows[0] ?? null;
+  }
   const rows = (
     kind === "reminder"
       ? await sql`
@@ -237,5 +255,6 @@ export async function claimNextReminder(sql: Sql, kind: ReminderKind, now: Date)
 /** Undoes a claim after a failed send, so the next run retries that guest. */
 export async function releaseReminder(sql: Sql, kind: ReminderKind, rsvpId: string): Promise<void> {
   if (kind === "reminder") await sql`update rsvps set reminder_sent_at = null where id = ${rsvpId}`;
+  else if (kind === "feedback") await sql`update rsvps set feedback_sent_at = null where id = ${rsvpId}`;
   else await sql`update rsvps set final_reminder_sent_at = null where id = ${rsvpId}`;
 }

@@ -13,6 +13,11 @@ export function cancelUrlFor(token: string): string {
   return `${SITE}/reservas/cancelar/${token}`;
 }
 
+/** The same per-guest token opens the opinion form; after the event it can no longer cancel anything. */
+export function feedbackUrlFor(token: string): string {
+  return `${SITE}/opinion/${token}`;
+}
+
 export async function notifyRsvp(input: {
   kind: RsvpEmailKind;
   eventId: string;
@@ -33,6 +38,7 @@ export async function notifyRsvp(input: {
       eventUrl: `${SITE}${eventPath(event)}`,
       whatsappGroupUrl: process.env.NEXT_PUBLIC_WHATSAPP_URL || null,
       cancelUrl: input.cancelToken ? cancelUrlFor(input.cancelToken) : null,
+      feedbackUrl: input.cancelToken ? feedbackUrlFor(input.cancelToken) : null,
     });
     return await sendEmail({
       to: input.email,
