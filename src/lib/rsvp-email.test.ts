@@ -134,6 +134,8 @@ describe("buildRsvpEmail", () => {
       expect(body).toContain(feedbackUrl);
       expect(body).toContain("Dar mi opinión");
       expect(body).toContain("sin tu nombre");
+      expect(body).toContain("Hola, Ana");
+      expect(body).not.toContain("A nombre de");
       expect(body).not.toContain("/reservas/cancelar/");
       expect(body).not.toContain("Contesta este correo");
     }

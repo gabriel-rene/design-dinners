@@ -1,6 +1,6 @@
 -- Event feedback, asked by email the day after each event.
--- The RSVP only knows THAT the guest answered. The answer has no link back to
--- the guest and only the day it came in, so it cannot be matched to a name.
+-- The RSVP only knows THAT the guest answered. The answer stores no name, no
+-- guest id and only the day it came in, and the admin never shows who answered.
 alter table rsvps add column if not exists feedback_sent_at timestamptz;
 alter table rsvps add column if not exists feedback_answered boolean not null default false;
 

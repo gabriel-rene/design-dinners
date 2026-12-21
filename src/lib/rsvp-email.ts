@@ -203,6 +203,12 @@ export function buildRsvpEmail(input: RsvpEmailInput): RsvpEmail {
     .map((a, i) => `<tr><td${i ? ' style="padding-top:10px;"' : ""}>${button(a.href, a.label, a.bg, a.ink)}</td></tr>`)
     .join("");
 
+  // The opinion email greets instead: "A nombre de" would clash with "sin tu nombre".
+  const nameLine = isFeedback ? `Hola, ${oneLine(input.guestName).split(" ")[0]}` : input.guestName;
+  const nameLabel = isFeedback
+    ? ""
+    : `<p style="margin:0;font-family:${BODY};font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${C.brown};">A nombre de</p>
+`;
   const calendarNote = newSeat
     ? `<p style="margin:12px 0 0;font-family:${BODY};font-size:13px;line-height:19px;color:${C.black};text-align:center;">Abre el archivo adjunto para añadirlo a tu calendario.</p>`
     : "";
@@ -241,8 +247,7 @@ export function buildRsvpEmail(input: RsvpEmailInput): RsvpEmail {
 </tr></table>
 </td></tr>
 <tr><td style="padding:18px 20px 4px;">
-<p style="margin:0;font-family:${BODY};font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${C.brown};">A nombre de</p>
-<p style="margin:4px 0 14px;font-family:${DISPLAY};font-size:26px;font-weight:700;line-height:28px;color:${C.black};word-break:break-word;">${escapeHtml(input.guestName)}</p>
+${nameLabel}<p style="margin:4px 0 14px;font-family:${DISPLAY};font-size:26px;font-weight:700;line-height:28px;color:${C.black};word-break:break-word;">${escapeHtml(nameLine)}</p>
 <p style="margin:0 0 16px;font-family:${BODY};font-size:15px;line-height:23px;color:${C.black};">${escapeHtml(copy.lead)}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${detailRows.join("")}</table>
 </td></tr>
@@ -264,7 +269,7 @@ export function buildRsvpEmail(input: RsvpEmailInput): RsvpEmail {
   const textLines = [
     copy.title,
     "",
-    `A nombre de: ${input.guestName}`,
+    isFeedback ? nameLine : `A nombre de: ${input.guestName}`,
     copy.lead,
     "",
     ...details.map(([l, v]) => `${l}: ${v}`),

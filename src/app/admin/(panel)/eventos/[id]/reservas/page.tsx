@@ -136,6 +136,7 @@ export default async function ReservasPage({ params }: { params: Promise<{ id: s
   const waitlist = byStatus("waitlist");
   const cancelled = byStatus("cancelled");
 
+  const now = new Date();
   const { capacity } = event;
   const free = capacity === null ? null : capacity - confirmed.length;
   const first = waitlist[0];
@@ -185,6 +186,11 @@ export default async function ReservasPage({ params }: { params: Promise<{ id: s
               </svg>
               <span className="sr-only">(se abre en otra pestaña)</span>
             </a>
+            {new Date(event.event_date) < now && (
+              <Link href={`/admin/eventos/${event.id}/opiniones`} className={secondaryBtn}>
+                Opiniones
+              </Link>
+            )}
             <Link href={`/admin/eventos/${event.id}`} className={secondaryBtn}>
               Editar detalles
             </Link>

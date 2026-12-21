@@ -120,6 +120,11 @@ export default async function EventosListPage() {
                   >
                     Reservas
                   </Link>
+                  {past && (
+                    <Link href={`/admin/eventos/${event.id}/opiniones`} className={secondaryBtn}>
+                      Opiniones
+                    </Link>
+                  )}
                   <Link href={`/admin/eventos/${event.id}`} className={secondaryBtn}>
                     Editar
                   </Link>

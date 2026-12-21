@@ -21,10 +21,10 @@
 
 ## Tasks
 
-- [ ] **1. Vitrina data.** Migration (`extra_images`, `used_at`, view). `validate.ts`: `MAX_PHOTOS = 6`, `UploadedImage`, `parseWorkInput` → `images: UploadedImage[]` (1–6, distinct paths). `db.ts`: `claimUploads`/`releaseUploads`, `insertWork`, approve/hide/delete over all photos, `extraImages` on `PublicWork` and `AdminWork`. Tests: `validate.test.ts`, `db.int.test.ts`.
-- [ ] **2. Submit form + admin card.** `SubmitWorkForm` with a photo tray (add, remove, cover, progress); `submitVitrinaWork` checks and claims every photo; `VitrinaReviewCard` shows them all.
-- [ ] **3. Sideways swipe.** `PhotoCarousel.tsx` inside `VitrinaSlide`; ←/→ in `VitrinaFeed`. Test: `e2e/vitrina.spec.ts`.
-- [ ] **4. Feedback data + rules.** `db/010`; `src/lib/feedback/validate.ts` (`parseFeedback`), `src/lib/feedback/db.ts` (`getFeedbackInvite`, `saveFeedback`, `getEventFeedback`). Tests for both.
-- [ ] **5. Form + admin page.** `/opinion/[token]`, `/admin/eventos/[id]/opiniones`, links from the event list and the reservations page.
-- [ ] **6. Email.** `RsvpEmailKind` + `ReminderKind` gain `"feedback"`; `claimNextReminder` window = 1–3 days after the end; cron route sends it last. Tests: `rsvp-email.test.ts`, `reminders.test.ts`, `rsvp-db.int.test.ts`.
-- [ ] **7. Verify.** Unit, DB, e2e, lint, build, visual check at phone and desktop size, fresh-eyes review.
+- [x] **1. Vitrina data.** Migration (`extra_images`, `used_at`, view). `validate.ts`: `MAX_PHOTOS = 6`, `UploadedImage`, `parseWorkInput` → `images: UploadedImage[]` (1–6, distinct paths). `db.ts`: `claimUploads`/`releaseUploads`, `insertWork`, approve/hide/delete over all photos, `extraImages` on `PublicWork` and `AdminWork`. Tests: `validate.test.ts`, `db.int.test.ts`.
+- [x] **2. Submit form + admin card.** `SubmitWorkForm` with a photo tray (add, remove, cover, progress); `submitVitrinaWork` checks and claims every photo; `VitrinaReviewCard` shows them all.
+- [x] **3. Sideways swipe.** `PhotoCarousel.tsx` inside `VitrinaSlide`; ←/→ in `VitrinaFeed`. Test: `e2e/vitrina.spec.ts`.
+- [x] **4. Feedback data + rules.** `db/010`; `src/lib/feedback/validate.ts` (`parseFeedback`), `src/lib/feedback/db.ts` (`getFeedbackInvite`, `saveFeedback`, `getEventFeedback`). Tests for both.
+- [x] **5. Form + admin page.** `/opinion/[token]`, `/admin/eventos/[id]/opiniones`, links from the event list and the reservations page.
+- [x] **6. Email.** `RsvpEmailKind` + `ReminderKind` gain `"feedback"`; `claimNextReminder` window = 1–3 days after the end; cron route sends it last. Tests: `rsvp-email.test.ts`, `reminders.test.ts`, `rsvp-db.int.test.ts`.
+- [x] **7. Verify.** Unit, DB, e2e, lint, build, visual check at phone and desktop size, fresh-eyes review.

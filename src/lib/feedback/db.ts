@@ -50,7 +50,7 @@ export type FeedbackReport = { asked: number; answers: FeedbackInput[] };
 /** Everything the admin page shows. Ordered by the random id, so the order says nothing about who wrote what. */
 export async function getEventFeedback(sql: Sql, eventId: string): Promise<FeedbackReport> {
   const [asked, answers] = await Promise.all([
-    sql`select count(*)::int as n from rsvps where event_id = ${eventId} and feedback_sent_at is not null`,
+    sql`select count(*)::int as n from rsvps where event_id = ${eventId} and (feedback_sent_at is not null or feedback_answered)`,
     sql`
       select attended, rating, liked, improve, next_topic as "nextTopic", comments
       from event_feedback where event_id = ${eventId} order by id
