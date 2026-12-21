@@ -3,8 +3,8 @@
 
 export type EventSponsor = {
   name: string;
-  /** Without a logo the name is set large, like a wordmark. */
-  logo?: { src: string; width: number; height: number };
+  /** `wordmark`: a one-color logo that spells the name. It takes the text color, and the name is not repeated. */
+  logo: { src: string; width: number; height: number; wordmark?: boolean };
 };
 
 export type EventScene = {
@@ -28,7 +28,7 @@ const EVENT_SCENES: Record<string, EventScene> = {
         name: "Museo de Arte Dr. Pío López Martínez, UPR Cayey",
         logo: { src: "/events/cayey/museo-upr-cayey.webp", width: 316, height: 320 },
       },
-      { name: "Tembol" },
+      { name: "Tembol", logo: { src: "/events/cayey/tembol.webp", width: 480, height: 160, wordmark: true } },
     ],
   },
 };
