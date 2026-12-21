@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  MAX_PHOTOS,
   checkImageFile,
   isPendingPath,
   mimeForPath,
@@ -120,11 +121,39 @@ describe("description line endings", () => {
 });
 
 describe("parseWorkInput", () => {
-  it("needs a pending path from us and real dimensions", () => {
-    const ok = parseWorkInput({ ...good, imagePath: `${UUID}.jpg`, imageWidth: "1080", imageHeight: "1350" });
-    expect(ok.ok && ok.value.imagePath).toBe(`${UUID}.jpg`);
-    const bad = parseWorkInput({ ...good, imagePath: "../secret.jpg", imageWidth: "0", imageHeight: "1" });
-    expect(!bad.ok && bad.errors.image).toBe("Vuelve a subir la imagen.");
+  const photo = (n: number) => ({ path: `${UUID.slice(0, -1)}${n}.jpg`, width: 1080, height: 1350 });
+  const photos = (count: number) => Array.from({ length: count }, (_, n) => photo(n));
+  const parse = (images: unknown) => parseWorkInput({ ...good, images: JSON.stringify(images) });
+
+  it("takes 1 to 6 photos and keeps their order", () => {
+    expect(MAX_PHOTOS).toBe(6);
+    for (const count of [1, 6]) {
+      const result = parse(photos(count));
+      expect(result.ok && result.value.images).toEqual(photos(count));
+    }
+  });
+
+  it.each([
+    ["none", []],
+    ["seven", photos(7)],
+    ["the same photo twice", [photo(1), photo(1)]],
+    ["a path that is not ours", [photo(1), { ...photo(2), path: "../secret.jpg" }]],
+    ["a zero size", [{ ...photo(1), width: 0 }]],
+    ["not a list", { path: "x" }],
+    ["a null photo", [null]],
+  ])("refuses %s", (_name, images) => {
+    const result = parse(images);
+    expect(!result.ok && result.errors.image).toBe("Vuelve a subir las fotos.");
+  });
+
+  it("refuses broken or missing JSON, and still reports the text errors", () => {
+    for (const images of [undefined, "", "{nope"]) {
+      const result = parseWorkInput({ ...good, title: "", images });
+      expect(!result.ok && result.errors).toMatchObject({
+        image: "Vuelve a subir las fotos.",
+        title: "Ponle un título a tu obra.",
+      });
+    }
   });
 });
 
@@ -158,11 +187,11 @@ describe("workRawFromFormData", () => {
     fd.set("name", "Ana");
     fd.set("link_dribbble", "https://dribbble.com/ana");
     fd.set("ownership", "on");
-    fd.set("imagePath", `${UUID}.png`);
+    fd.set("images", "[]");
     const raw = workRawFromFormData(fd);
     expect(raw.name).toBe("Ana");
     expect(raw.links?.dribbble).toBe("https://dribbble.com/ana");
     expect(raw.ownership).toBe("on");
-    expect(raw.imagePath).toBe(`${UUID}.png`);
+    expect(raw.images).toBe("[]");
   });
 });

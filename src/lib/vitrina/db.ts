@@ -9,7 +9,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   createUploadTicket as sharedCreateUploadTicket,
   encodePublicImage,
-  isRecordedUpload as sharedIsRecordedUpload,
   pendingObjectInfo as sharedPendingObjectInfo,
   publicImageUrl as sharedPublicImageUrl,
   publishObject,
@@ -26,6 +25,7 @@ import {
   FEED_PAGE_SIZE,
   LINK_KEYS,
   type Badge,
+  type UploadedImage,
   type WorkInput,
   type WorkLinks,
 } from "./validate";
@@ -52,6 +52,7 @@ type PublicRow = LinkColumns & {
   image_path: string;
   image_width: number;
   image_height: number;
+  extra_images: UploadedImage[];
   fries_count: number;
   published_at: string;
 };
@@ -65,7 +66,7 @@ type AdminRow = Omit<PublicRow, "published_at"> & {
 };
 
 const PUBLIC_COLUMNS =
-  "id,title,description,creator_name,creator_role,badge,link_website,link_instagram,link_behance,link_linkedin,link_dribbble,image_path,image_width,image_height,fries_count,published_at";
+  "id,title,description,creator_name,creator_role,badge,link_website,link_instagram,link_behance,link_linkedin,link_dribbble,image_path,image_width,image_height,extra_images,fries_count,published_at";
 const ADMIN_COLUMNS = `${PUBLIC_COLUMNS},status,creator_email,created_at,reviewed_at`;
 
 export const publicImageUrl = (path: string) => sharedPublicImageUrl(STORE, path);
@@ -91,6 +92,7 @@ function toPublicWork(row: PublicRow, given: Set<string>): PublicWork {
     imageUrl: publicImageUrl(row.image_path),
     imageWidth: row.image_width,
     imageHeight: row.image_height,
+    extraImages: row.extra_images.map(({ path, width, height }) => ({ url: publicImageUrl(path), width, height })),
     friesCount: row.fries_count,
     publishedAt: row.published_at,
     given: given.has(row.id),
@@ -167,11 +169,34 @@ export const countRecentFries = (db: SupabaseClient, ipHash: string) =>
 export const createUploadTicket = (db: SupabaseClient, path: string, ipHash: string | null) =>
   sharedCreateUploadTicket(db, STORE, path, ipHash);
 
-export const isRecordedUpload = (db: SupabaseClient, path: string) => sharedIsRecordedUpload(db, STORE, path);
+/**
+ * Takes upload tickets for one submission: all of them, or none. False when any
+ * path was not handed out by us or already belongs to another piece.
+ */
+export async function claimUploads(db: SupabaseClient, paths: string[]): Promise<boolean> {
+  const { data, error } = await db
+    .from("vitrina_uploads")
+    .update({ used_at: new Date().toISOString() })
+    .in("path", paths)
+    .is("used_at", null)
+    .select("path");
+  if (error) throw error;
+  const claimed = (data ?? []).map((row) => row.path as string);
+  if (claimed.length === paths.length) return true;
+  if (claimed.length > 0) await releaseUploads(db, claimed);
+  return false;
+}
+
+/** Gives tickets back when the piece could not be saved, so the creator can retry. */
+export async function releaseUploads(db: SupabaseClient, paths: string[]): Promise<void> {
+  const { error } = await db.from("vitrina_uploads").update({ used_at: null }).in("path", paths);
+  if (error) throw error;
+}
 
 export const pendingObjectInfo = (db: SupabaseClient, path: string) => sharedPendingObjectInfo(db, STORE, path);
 
 export async function insertWork(db: SupabaseClient, work: WorkInput, ipHash: string | null): Promise<string> {
+  const [cover, ...extra] = work.images;
   const { data, error } = await db
     .from("vitrina_works")
     .insert({
@@ -186,9 +211,10 @@ export async function insertWork(db: SupabaseClient, work: WorkInput, ipHash: st
       link_behance: work.links.behance ?? null,
       link_linkedin: work.links.linkedin ?? null,
       link_dribbble: work.links.dribbble ?? null,
-      image_path: work.imagePath,
-      image_width: work.imageWidth,
-      image_height: work.imageHeight,
+      image_path: cover.path,
+      image_width: cover.width,
+      image_height: cover.height,
+      extra_images: extra,
       ip_hash: ipHash,
     })
     .select("id")
@@ -236,8 +262,10 @@ export async function listWorksByStatus(db: SupabaseClient, status: WorkStatus):
   const signed = await signedPendingUrls(
     db,
     STORE,
-    rows.filter((row) => row.status !== "published").map((row) => row.image_path),
+    rows.filter((row) => row.status !== "published").flatMap(photoPaths),
   );
+  const urlFor = (row: AdminRow, path: string) =>
+    row.status === "published" ? publicImageUrl(path) : (signed.get(path) ?? null);
 
   return rows.map((row) => ({
     id: row.id,
@@ -249,7 +277,8 @@ export async function listWorksByStatus(db: SupabaseClient, status: WorkStatus):
     creatorRole: row.creator_role,
     badge: row.badge,
     links: linksOf(row),
-    imageUrl: row.status === "published" ? publicImageUrl(row.image_path) : (signed.get(row.image_path) ?? null),
+    imageUrl: urlFor(row, row.image_path),
+    extraImageUrls: row.extra_images.map(({ path }) => urlFor(row, path)),
     imageWidth: row.image_width,
     imageHeight: row.image_height,
     friesCount: row.fries_count,
@@ -268,10 +297,15 @@ export async function countPending(db: SupabaseClient): Promise<number> {
   return count ?? 0;
 }
 
+type PhotoColumns = Pick<AdminRow, "image_path" | "extra_images">;
+
+/** Every photo of a piece, cover first. */
+const photoPaths = (row: PhotoColumns) => [row.image_path, ...row.extra_images.map(({ path }) => path)];
+
 async function getRow(db: SupabaseClient, id: string) {
-  const { data, error } = await db.from("vitrina_works").select("status,image_path").eq("id", id).maybeSingle();
+  const { data, error } = await db.from("vitrina_works").select("status,image_path,extra_images").eq("id", id).maybeSingle();
   if (error) throw error;
-  return data as { status: WorkStatus; image_path: string } | null;
+  return data as (PhotoColumns & { status: WorkStatus }) | null;
 }
 
 /** Updates only while the row is still in one of `expected`; false when nothing matched (lost a race). */
@@ -286,16 +320,25 @@ async function transition(
   return (data ?? []).length > 0;
 }
 
-/** Pending or rejected → published (image re-encoded, see publishObject). Goes to the top of the feed. */
+/**
+ * Pending or rejected → published (photos re-encoded, see publishObject). Goes to
+ * the top of the feed. One photo at a time to keep memory low; each move is
+ * idempotent, so approving again finishes an approve that died halfway.
+ */
 export async function approveWork(db: SupabaseClient, id: string): Promise<boolean> {
   const row = await getRow(db, id);
   if (!row || row.status === "published") return false;
   const size = await publishObject(db, STORE, row.image_path);
+  const extra: UploadedImage[] = [];
+  for (const image of row.extra_images) {
+    extra.push({ ...image, ...((await publishObject(db, STORE, image.path)) ?? {}) });
+  }
   const now = new Date().toISOString();
   return transition(db, id, ["pending", "rejected"], {
     status: "published",
     published_at: now,
     reviewed_at: now,
+    extra_images: extra,
     ...(size ? { image_width: size.width, image_height: size.height } : {}),
   });
 }
@@ -306,19 +349,19 @@ export async function rejectWork(db: SupabaseClient, id: string): Promise<boolea
   return transition(db, id, ["pending"], { status: "rejected", reviewed_at: new Date().toISOString() });
 }
 
-/** Published → rejected; the image goes back to the private bucket. */
+/** Published → rejected; the photos go back to the private bucket. */
 export async function hideWork(db: SupabaseClient, id: string): Promise<boolean> {
   const row = await getRow(db, id);
   if (!row || row.status !== "published") return false;
-  await unpublishObject(db, STORE, row.image_path);
+  for (const path of photoPaths(row)) await unpublishObject(db, STORE, path);
   return transition(db, id, ["published"], { status: "rejected", reviewed_at: new Date().toISOString() });
 }
 
-/** Removes both images first and throws on any failure, so a row never outlives (or loses) a stranded public image. */
+/** Removes every image first and throws on any failure, so a row never outlives (or loses) a stranded public image. */
 export async function deleteWork(db: SupabaseClient, id: string): Promise<boolean> {
   const row = await getRow(db, id);
   if (!row) return false;
-  await removeImage(db, STORE, row.image_path);
+  for (const path of photoPaths(row)) await removeImage(db, STORE, path);
   const { error } = await db.from("vitrina_works").delete().eq("id", id);
   if (error) throw error;
   return true;

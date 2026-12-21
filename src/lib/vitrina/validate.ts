@@ -34,8 +34,11 @@ export const LINK_LABEL: Record<LinkKey, string> = {
 
 export const LIMITS = { name: 120, email: 254, role: 60, title: 80, description: 300 } as const;
 
+/** Photos per piece, cover included. The DB allows MAX_PHOTOS - 1 in `extra_images`. */
+export const MAX_PHOTOS = 6;
 export const SUBMISSIONS_PER_DAY = 3;
-export const UPLOADS_PER_DAY = 6;
+/** Three full pieces, plus room for a few retries. */
+export const UPLOADS_PER_DAY = 24;
 export const FRIES_PER_HOUR = 60;
 export const FEED_PAGE_SIZE = 8;
 export const FAN_COOKIE = "dd_fan";
@@ -92,10 +95,11 @@ export type RawWork = {
   badge?: unknown;
   ownership?: unknown;
   links?: Partial<Record<LinkKey, unknown>>;
-  imagePath?: unknown;
-  imageWidth?: unknown;
-  imageHeight?: unknown;
+  /** JSON text: the uploaded photos in order, cover first. */
+  images?: unknown;
 };
+
+export const REUPLOAD = "Vuelve a subir las fotos.";
 
 const oneLine = (value: unknown) => String(value ?? "").trim().replace(/\s+/g, " ");
 
@@ -156,22 +160,42 @@ export function parseWorkFields(
     : { ok: true, value: { name, email, role, title, description: description || null, badge, links } };
 }
 
-export type WorkInput = WorkFields & { imagePath: string; imageWidth: number; imageHeight: number };
+/** One uploaded photo: its name in the private bucket and its pixel size. */
+export type UploadedImage = { path: string; width: number; height: number };
 
-/** Server-side: the fields plus the already-uploaded image. */
+/** `images` holds 1 to MAX_PHOTOS photos; the first one is the cover. */
+export type WorkInput = WorkFields & { images: UploadedImage[] };
+
+function parseImages(raw: unknown): UploadedImage[] | null {
+  let list: unknown;
+  try {
+    list = JSON.parse(String(raw ?? ""));
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(list) || list.length < 1 || list.length > MAX_PHOTOS) return null;
+  const images: UploadedImage[] = [];
+  for (const item of list as (Partial<Record<keyof UploadedImage, unknown>> | null)[]) {
+    const path = String(item?.path ?? "");
+    const width = Number(item?.width);
+    const height = Number(item?.height);
+    if (!isPendingPath(path) || !isImageDimension(width) || !isImageDimension(height)) return null;
+    images.push({ path, width, height });
+  }
+  return new Set(images.map((image) => image.path)).size === images.length ? images : null;
+}
+
+/** Server-side: the fields plus the already-uploaded photos. */
 export function parseWorkInput(
   raw: RawWork,
 ): { ok: true; value: WorkInput } | { ok: false; errors: WorkFieldErrors } {
   const fields = parseWorkFields(raw);
-  const errors: WorkFieldErrors = fields.ok ? {} : { ...fields.errors };
-  const imagePath = String(raw.imagePath ?? "");
-  const imageWidth = Number(raw.imageWidth);
-  const imageHeight = Number(raw.imageHeight);
-  if (!isPendingPath(imagePath) || !isImageDimension(imageWidth) || !isImageDimension(imageHeight)) {
-    errors.image = "Vuelve a subir la imagen.";
-  }
-  if (!fields.ok || errors.image) return { ok: false, errors };
-  return { ok: true, value: { ...fields.value, imagePath, imageWidth, imageHeight } };
+  const images = parseImages(raw.images);
+  if (fields.ok && images) return { ok: true, value: { ...fields.value, images } };
+  return {
+    ok: false,
+    errors: { ...(fields.ok ? {} : fields.errors), ...(images ? {} : { image: REUPLOAD }) },
+  };
 }
 
 export function workRawFromFormData(fd: FormData): RawWork {
@@ -184,8 +208,6 @@ export function workRawFromFormData(fd: FormData): RawWork {
     badge: fd.get("badge"),
     ownership: fd.get("ownership"),
     links: Object.fromEntries(LINK_KEYS.map((key) => [key, fd.get(`link_${key}`)])),
-    imagePath: fd.get("imagePath"),
-    imageWidth: fd.get("imageWidth"),
-    imageHeight: fd.get("imageHeight"),
+    images: fd.get("images"),
   };
 }

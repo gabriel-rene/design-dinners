@@ -5,18 +5,20 @@ import { revalidatePath } from "next/cache";
 import { isHoneypotFilled } from "@/lib/rsvp";
 import { getServiceClient, hasServiceConfig } from "@/lib/supabase/service";
 import {
+  claimUploads,
   countRecentSubmissions,
   countRecentUploads,
   createUploadTicket,
   insertWork,
-  isRecordedUpload,
   pendingObjectInfo,
+  releaseUploads,
 } from "@/lib/vitrina/db";
 import { logSafe } from "@/lib/vitrina/log";
 import { requestIpHash } from "@/lib/vitrina/request";
 import {
   IMAGE_EXT,
   MAX_IMAGE_BYTES,
+  REUPLOAD,
   SUBMISSIONS_PER_DAY,
   UPLOADS_PER_DAY,
   checkImageFile,
@@ -67,17 +69,23 @@ export async function submitVitrinaWork(_prev: SubmitState, formData: FormData):
 
   const db = getServiceClient();
   const ipHash = await requestIpHash();
-  const reupload: SubmitState = { status: "error", errors: { image: "Vuelve a subir la imagen." } };
+  const reupload: SubmitState = { status: "error", errors: { image: REUPLOAD } };
   try {
     if (ipHash && (await countRecentSubmissions(db, ipHash)) >= SUBMISSIONS_PER_DAY) {
       return { status: "error", message: "Ya enviaste 3 obras hoy. Intenta mañana." };
     }
-    const path = parsed.value.imagePath;
-    if (!(await isRecordedUpload(db, path))) return reupload;
-    const info = await pendingObjectInfo(db, path);
-    if (!info || info.size <= 0 || info.size > MAX_IMAGE_BYTES || !isImageMime(info.mimetype)) return reupload;
-
-    await insertWork(db, parsed.value, ipHash);
+    const paths = parsed.value.images.map((image) => image.path);
+    const infos = await Promise.all(paths.map((path) => pendingObjectInfo(db, path)));
+    const allGood = infos.every(
+      (info) => info && info.size > 0 && info.size <= MAX_IMAGE_BYTES && isImageMime(info.mimetype),
+    );
+    if (!allGood || !(await claimUploads(db, paths))) return reupload;
+    try {
+      await insertWork(db, parsed.value, ipHash);
+    } catch (error) {
+      await releaseUploads(db, paths).catch(() => {});
+      throw error;
+    }
   } catch (error) {
     // Unique image_path: this upload was already used by another submission.
     if ((error as { code?: string }).code === "23505") return reupload;

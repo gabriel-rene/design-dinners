@@ -10,6 +10,7 @@ import {
   PUBLIC_BUCKET,
   PUBLIC_MAX_EDGE,
   approveWork,
+  claimUploads,
   countPending,
   countRecentSubmissions,
   createUploadTicket,
@@ -17,11 +18,11 @@ import {
   getPublishedWork,
   hideWork,
   insertWork,
-  isRecordedUpload,
   listFeed,
   listWorksByStatus,
   pendingObjectInfo,
   rejectWork,
+  releaseUploads,
   toggleFry,
 } from "./db";
 
@@ -41,25 +42,37 @@ describe.skipIf(!isLocal || !serviceKey)("vitrina db (local Supabase)", () => {
   const db = createClient(clientUrl, serviceKey ?? "skipped", { auth: { persistSession: false } });
   const ipHash = `ip-${stamp}`;
 
-  async function submitted(
-    title = "obra",
-    image: { body: Buffer; ext: string; mime: string } = { body: PNG, ext: "png", mime: "image/png" },
-  ) {
+  type TestImage = { body: Buffer; ext: string; mime: string };
+  const SMALL: TestImage = { body: PNG, ext: "png", mime: "image/png" };
+
+  async function uploaded(image = SMALL) {
     const path = `${randomUUID()}.${image.ext}`;
     await createUploadTicket(db, path, ipHash);
     await db.storage.from(PENDING_BUCKET).upload(path, image.body, { contentType: image.mime });
+    return path;
+  }
+
+  async function submitted(title = "obra", image = SMALL, extraCount = 0) {
+    const path = await uploaded(image);
+    const extra: string[] = [];
+    for (let i = 0; i < extraCount; i++) extra.push(await uploaded());
     const id = await insertWork(
       db,
       {
         name: "Ana Prueba", email: "ana@ejemplo.com", role: "Ilustradora",
         title: `${stamp} ${title}`, description: null, badge: null,
         links: { website: "https://ana.example.com/" },
-        imagePath: path, imageWidth: 1, imageHeight: 1,
+        images: [path, ...extra].map((p) => ({ path: p, width: 1, height: 1 })),
       },
       ipHash,
     );
-    return { id, path };
+    return { id, path, extra };
   }
+
+  const inBucket = async (bucket: string, path: string) =>
+    (await db.storage.from(bucket).download(path)).error === null;
+  const ticketExists = async (path: string) =>
+    ((await db.from("vitrina_uploads").select("path").eq("path", path)).data ?? []).length === 1;
 
   async function published(publishedAt: string, badge: string | null = null) {
     const { id } = await submitted();
@@ -73,10 +86,53 @@ describe.skipIf(!isLocal || !serviceKey)("vitrina db (local Supabase)", () => {
     await db.from("vitrina_uploads").delete().eq("ip_hash", ipHash);
   });
 
+  it("claims uploads all or none, once", async () => {
+    const [a, b, c] = [await uploaded(), await uploaded(), await uploaded()];
+    expect(await claimUploads(db, [a, `${randomUUID()}.png`])).toBe(false); // one is not ours
+    expect(await claimUploads(db, [a, b])).toBe(true); // so `a` was given back
+    expect(await claimUploads(db, [b, c])).toBe(false); // `b` belongs to another piece
+    await releaseUploads(db, [a, b]);
+    expect(await claimUploads(db, [a, b, c])).toBe(true);
+  });
+
+  it("publishes, hides and deletes every photo of a piece, in order", async () => {
+    const { id, path, extra } = await submitted("serie", SMALL, 3);
+    const all = [path, ...extra];
+    const pending = (await listWorksByStatus(db, "pending")).find((w) => w.id === id);
+    expect(pending?.extraImageUrls.map((u) => extra.findIndex((p) => u?.includes(p)))).toEqual([0, 1, 2]);
+
+    // An earlier approve died after moving one of the extra photos.
+    const { data: blob } = await db.storage.from(PENDING_BUCKET).download(extra[0]);
+    await db.storage.from(PUBLIC_BUCKET).upload(extra[0], blob as Blob, { contentType: "image/png" });
+    await db.storage.from(PENDING_BUCKET).remove([extra[0]]);
+
+    expect(await approveWork(db, id)).toBe(true);
+    for (const p of all) expect([await inBucket(PUBLIC_BUCKET, p), await inBucket(PENDING_BUCKET, p)]).toEqual([true, false]);
+    const work = await getPublishedWork(db, id, null);
+    expect(work?.imageUrl).toContain(path);
+    expect(work?.extraImages.map((image) => image.url.split("/").pop())).toEqual(extra);
+    expect(work?.extraImages[0]).toMatchObject({ width: 1, height: 1 });
+    // The feed function returns them too, not only the single-piece view.
+    const feed = await listFeed(db, { cursor: null, onlyAvailable: false, fanId: null });
+    expect(feed.works.find((w) => w.id === id)?.extraImages).toHaveLength(3);
+
+    expect(await hideWork(db, id)).toBe(true);
+    for (const p of all) expect([await inBucket(PUBLIC_BUCKET, p), await inBucket(PENDING_BUCKET, p)]).toEqual([false, true]);
+
+    expect(await deleteWork(db, id)).toBe(true);
+    for (const p of all) {
+      expect(await inBucket(PENDING_BUCKET, p)).toBe(false);
+      expect(await ticketExists(p)).toBe(false);
+    }
+  });
+
+  it("a one-photo piece has no extra photos", async () => {
+    const id = await published("2098-01-01T00:00:00Z");
+    expect((await getPublishedWork(db, id, null))?.extraImages).toEqual([]);
+  });
+
   it("records upload tickets and sees the uploaded object", async () => {
     const { path } = await submitted();
-    expect(await isRecordedUpload(db, path)).toBe(true);
-    expect(await isRecordedUpload(db, `${randomUUID()}.png`)).toBe(false);
     expect(await pendingObjectInfo(db, path)).toEqual({ size: PNG.length, mimetype: "image/png" });
     expect(await countRecentSubmissions(db, ipHash)).toBeGreaterThanOrEqual(1);
     expect(await countPending(db)).toBeGreaterThanOrEqual(1);
@@ -164,7 +220,7 @@ describe.skipIf(!isLocal || !serviceKey)("vitrina db (local Supabase)", () => {
     expect(await deleteWork(db, id)).toBe(true);
     expect(await deleteWork(db, id)).toBe(false);
     expect((await db.storage.from(PENDING_BUCKET).download(path)).error).not.toBeNull();
-    expect(await isRecordedUpload(db, path)).toBe(false);
+    expect(await ticketExists(path)).toBe(false);
   });
 
   it("approve retries cleanly when the image was already moved", async () => {
@@ -205,7 +261,7 @@ describe.skipIf(!isLocal || !serviceKey)("vitrina db (local Supabase)", () => {
         const original = builder.select.bind(builder);
         builder.select = ((...args: Parameters<typeof original>) => {
           const q = original(...args);
-          q.maybeSingle = (async () => ({ data: { status: "pending", image_path: path }, error: null })) as never;
+          q.maybeSingle = (async () => ({ data: { status: "pending", image_path: path, extra_images: [] }, error: null })) as never;
           return q;
         }) as never;
       }
