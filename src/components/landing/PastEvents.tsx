@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import EventCard from "@/components/EventCard";
 import { toneAt } from "@/components/BrandImage";
 import type { EventWithSpeakers } from "@/lib/types";
@@ -22,6 +24,14 @@ export default function PastEvents({ past }: { past: EventWithSpeakers[] }) {
         </h2>
         <p className="mt-3 text-lg italic text-dd-brown">
           Lo que ya se sirvió.
+        </p>
+        <p className="mt-4">
+          <Link
+            href="/2026"
+            className="text-[15px] font-bold text-dd-red underline decoration-2 underline-offset-4 transition-colors hover:text-dd-brown focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-dd-black"
+          >
+            Mira todo el 2026, mes por mes →
+          </Link>
         </p>
 
         {past.length > 0 ? (
